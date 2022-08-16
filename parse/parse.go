@@ -1,7 +1,6 @@
 package parse
 
 import (
-	"errors"
 	"fmt"
 	"io/ioutil"
 	"regexp"
@@ -16,6 +15,7 @@ type Tree struct {
 	ParseName string // name of the top-level template during parsing, for error messages.
 	Root      Node   // top-level root of the tree.
 	text      string // text parsed to create the template (or its parent)
+	Logger    func(msg string)
 	// Parsing only; cleared after parse.
 	lex       *lexer
 	token     [3]item // three-token lookahead for parser.
@@ -32,6 +32,7 @@ func (t *Tree) Copy() *Tree {
 		Name:      t.Name,
 		ParseName: t.ParseName,
 		Root:      t.Root.Copy(),
+		Logger:    t.Logger,
 		text:      t.text,
 	}
 }
@@ -47,17 +48,17 @@ func Parse(name, text string) (tree *Tree, err error) {
 	return
 }
 
-// Parse from a file path
+// ParseFile parses from a file path
 func ParseFile(path string) (*Tree, error) {
 	bytes, err := ioutil.ReadFile(path)
 	if err != nil {
-		return nil, errors.New("Failed to read config file")
+		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
 	tree, err := ParseBytes(bytes)
 	return tree, err
 }
 
-// Parse from a byte slice
+// ParseBytes parses from a byte slice
 func ParseBytes(configFileData []byte) (tree *Tree, err error) {
 	tree, err = Parse("config", string(configFileData))
 	return
@@ -65,6 +66,9 @@ func ParseBytes(configFileData []byte) (tree *Tree, err error) {
 
 func (t *Tree) GetConfig() *Config {
 	return &Config{root: t.Root}
+}
+func (t Tree) logf(f string, args ...interface{}) {
+	t.Logger(fmt.Sprintf(f, args...))
 }
 
 // next returns the next token.
@@ -148,7 +152,8 @@ func (t *Tree) peekNonSpace() (token item) {
 // New allocates a new parse tree with the given name.
 func New(name string) *Tree {
 	return &Tree{
-		Name: name,
+		Name:   name,
+		Logger: func(string) {},
 	}
 }
 
@@ -278,9 +283,11 @@ func (t *Tree) parseValue(token item) Node {
 	switch token.typ {
 	case itemHardSubstitution:
 		key := token.val[2 : len(token.val)-1]
+		t.logf("parseValue: hard substitution for %s", key)
 		v = t.newField(token.pos, key, true)
 	case itemSoftSubstitution:
 		key := token.val[3 : len(token.val)-1]
+		t.logf("parseValue: soft substitution for %s", key)
 		v = t.newField(token.pos, key, false)
 	case itemBool:
 		if boolValue, e := strconv.ParseBool(token.val); e != nil {
@@ -294,22 +301,29 @@ func (t *Tree) parseValue(token item) Node {
 		} else {
 			v = t.newBool(token.pos, boolValue)
 		}
+		t.logf("parseValue: bool %s", v)
 	case itemNull:
 		v = t.newNil(token.pos)
+		t.logf("parseValue: null")
 	case itemNumber:
 		var e error
 		v, e = t.newNumber(token.pos, token.val, itemNumber)
 		if e != nil {
 			panic(e)
 		}
+		t.logf("parseValue: number %d", v)
 	case itemString:
 		v = t.newString(token.pos, token.val, unquoteString(token.val))
+		t.logf("parseValue: string %s", v)
 	case itemUnquotedText:
 		v = t.newString(token.pos, token.val, token.val)
+		t.logf("parseValue: string unquoted %s", v)
 	case itemOpenCurly:
 		v = t.parseObject(true)
+		t.logf("parseValue: object %s", v)
 	case itemOpenSquare:
 		v = t.parseArray()
+		t.logf("parseValue: array %s", v)
 	default:
 		t.unexpected(token, "parse value")
 	}
