@@ -3,7 +3,6 @@ package parse
 import (
 	"fmt"
 	"io/ioutil"
-	"log"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -12,11 +11,11 @@ import (
 
 // Tree is the representation of a single parsed template.
 type Tree struct {
-	Name      string // name of the template represented by the tree.
-	ParseName string // name of the top-level template during parsing, for error messages.
-	Root      Node   // top-level root of the tree.
-	text      string // text parsed to create the template (or its parent)
-	Logger    func(msg string)
+	Name      string           // name of the template represented by the tree.
+	ParseName string           // name of the top-level template during parsing, for error messages.
+	Root      Node             // top-level root of the tree.
+	text      string           // text parsed to create the template (or its parent)
+	Logger    func(msg string) // does nothing by default
 	// Parsing only; cleared after parse.
 	lex       *lexer
 	token     [3]item // three-token lookahead for parser.
@@ -154,7 +153,7 @@ func (t *Tree) peekNonSpace() (token item) {
 func New(name string) *Tree {
 	return &Tree{
 		Name:   name,
-		Logger: func(s string) { log.Println(s) },
+		Logger: func(s string) {},
 	}
 }
 
