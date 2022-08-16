@@ -3,6 +3,7 @@ package parse
 import (
 	"fmt"
 	"io/ioutil"
+	"log"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -153,7 +154,7 @@ func (t *Tree) peekNonSpace() (token item) {
 func New(name string) *Tree {
 	return &Tree{
 		Name:   name,
-		Logger: func(string) {},
+		Logger: func(s string) { log.Println(s) },
 	}
 }
 
